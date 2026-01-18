@@ -1,3 +1,5 @@
+#pragma once
+
 #include "matrix.h"
 #include <string.h>
 #include <stdbool.h>
@@ -7,12 +9,21 @@
 #define BASE        256
 #define BLOCK_SIZE  4
 
+// This is used to return to the user in functions that return a string so the user knows 
+// its length.
+typedef struct {
+    char  *chars;
+    size_t length;
+} String;
+
 // Checks if a key is reversable.
 bool check_key(const Mat4 *key, uint32_t base);
 bool key_inv(Mat4 *out, const Mat4 *key);
+// Generates a hill matrix key from a SHA256 digest of a string key
+Mat4 generate_key(const char *digest);
 
-char *classical_encrypt(const char *plain, size_t plain_length, const Mat4 *key);
-char *classical_decrypt(const char *cipher, size_t cipher_length, const Mat4 *key);
+String classical_encrypt(const char *plain, size_t plain_length, const char *key_string);
+String classical_decrypt(const char *cipher, size_t cipher_length, const char *key_string);
 
-char *enhanced_encrypt();
-char *enhanced_decrypt();
+String enhanced_encrypt();
+String enhanced_decrypt();

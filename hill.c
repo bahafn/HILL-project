@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <assert.h>
+#include "sha256.h"
 
 // Helper greatest common divsor function
 static int32_t gcd(int32_t a, int32_t b) {
@@ -119,10 +120,61 @@ bool key_inv(Mat4 *out, const Mat4 *key) {
     return true;
 }
 
-char *classical_encrypt(const char *plain, size_t plain_length, const Mat4 *key) {
-    if (!check_key(key, BASE)) {
+static uint64_t to_uint64(const unsigned char *bytes) {
+    uint64_t val = 0;
+    for (int i = 0; i < 8; i++) {
+        val <<= 8;
+        val |= bytes[i];
+    }
+
+    return val;
+}
+
+Mat4 generate_key(const char *key_string) {
+    char digest[SHA256_BYTES_SIZE];
+    Mat4 key = {0};
+
+    uint32_t counter = 0;
+    while (true) {
+        uint8_t buffer[256];
+        size_t key_len = strlen(key_string);
+
+        memcpy(buffer, key_string, key_len);
+        memcpy(&buffer[key_len], &counter, sizeof(counter));
+
+        sha256_bytes(buffer, key_len + sizeof(counter), digest);
+
+        // Contains d1, d2, d3, d4 which are splits of the digest
+        uint64_t d[4];
+        for (int i = 0; i < 4; i++) {
+            d[i] = to_uint64((unsigned char *)&digest[i * 8]);
+        }
+
+        typedef union {
+            uint64_t value;
+            uint8_t  splits[8];
+        } u64_u8_union;
+
+        u64_u8_union R12 = { .value = d[0] ^ d[3] };
+        u64_u8_union R34 = { .value = d[1] ^ d[2] };
+
+        for (int i = 0; i < 8; i++) {
+            key.v[7 - i] = R12.splits[i];
+            key.v[15 - i] = R34.splits[i];
+        }
+
+        if (check_key(&key, BASE)) return key;
+
+        counter++;
+    }
+}
+
+String classical_encrypt(const char *plain, size_t plain_length, const char *key_string) {
+    Mat4 key = generate_key(key_string);
+
+    if (!check_key(&key, BASE)) {
         printf("Key is not reversible, can't encrypt.\n");
-        return NULL;
+        return (String) { .length = 0 };
     }
 
     size_t cipher_length = (plain_length + (BLOCK_SIZE - 1)) / BLOCK_SIZE * BLOCK_SIZE;
@@ -131,7 +183,7 @@ char *classical_encrypt(const char *plain, size_t plain_length, const Mat4 *key)
     for (size_t i = 0; i < cipher_length; i += BLOCK_SIZE) {
         char block[BLOCK_SIZE] = "    ";
         size_t copy_size = (i + BLOCK_SIZE <= plain_length) ? BLOCK_SIZE : (plain_length - i);
-        memcpy(block, plain + i, copy_size);
+        memcpy(block, &plain[i], copy_size);
 
         Vec4 block_vec = {
             .x = (uint8_t)block[0],
@@ -141,7 +193,7 @@ char *classical_encrypt(const char *plain, size_t plain_length, const Mat4 *key)
         };
 
         Vec4 out;
-        mat4_mul_vec(&out, key, &block_vec);
+        mat4_mul_vec(&out, &key, &block_vec);
 
         for (int j = 0; j < BLOCK_SIZE; j++) {
             out.v[j] = mod((int32_t)out.v[j], BASE);
@@ -149,17 +201,22 @@ char *classical_encrypt(const char *plain, size_t plain_length, const Mat4 *key)
         }
     }
 
-    return cipher;
+    return (String) {
+        cipher,
+        cipher_length,
+    };
 }
 
-char *classical_decrypt(const char *cipher, size_t cipher_length, const Mat4 *key) {
+String classical_decrypt(const char *cipher, size_t cipher_length, const char *key_string) {
     assert(cipher_length % BLOCK_SIZE == 0 && "Cipher text length must be a multiple of the block size");
+
+    Mat4 key = generate_key(key_string);
 
     // TODO: Better name for this.
     Mat4 inv_key;
-    if (!key_inv(&inv_key, key)) {
+    if (!key_inv(&inv_key, &key)) {
         printf("Key is not reversible, can't decrypt using it.\n");
-        return NULL;
+        return (String) { .length = 0 };
     }
 
     char *plain = malloc(cipher_length * sizeof(*plain));
@@ -183,5 +240,8 @@ char *classical_decrypt(const char *cipher, size_t cipher_length, const Mat4 *ke
         }
     }
 
-    return plain;
+    return (String) {
+        plain,
+        cipher_length,
+    };
 }

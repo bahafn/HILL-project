@@ -2,21 +2,19 @@
 #include <stdio.h>
 
 int main() {
-    Mat4 key = {{
-        4, 1, 3, 5,
-        6, 2, 1, 10,
-        2, 3, 5, 6,
-        11, 12, 6, 2,
-    }};
+    const char *key = "Hello, Hideo Kojima!!!!!";
 
     char text[] = "Hideo Kojima descibes Death Stranding as the first strand-type game.";
     printf("Orignal text: %s\n", text);
-    size_t text_length = strlen(text);
+    size_t text_length = sizeof(text) / sizeof(*text);
 
-    char *cipher = classical_encrypt(text, text_length, &key);
-    printf("Cipher text: %s\n", cipher);
-    size_t cipher_length = strlen(cipher);
+    String c_string = classical_encrypt(text, text_length, key);
+    if (!c_string.chars) return 0;
 
-    char *plain = classical_decrypt(cipher, cipher_length, &key);
-    printf("Decrypted text: %s\n", plain);
+    printf("Cipher text: %s\n", c_string.chars);
+
+    String p_string = classical_decrypt(c_string.chars, c_string.length, key);
+    if (!p_string.chars) return 0;
+
+    printf("Decrypted text: %s\n", p_string.chars);
 }
