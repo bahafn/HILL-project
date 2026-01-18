@@ -6,7 +6,6 @@
 #include <assert.h>
 
 // Helper greatest common divsor function
-// TODO: Check if we want to keep this here
 static int32_t gcd(int32_t a, int32_t b) {
     if (a == b) return a;
 
@@ -28,21 +27,31 @@ static int32_t gcd(int32_t a, int32_t b) {
 }
 
 // Implments the Extended Euclidean Algorithm
-// TODO: Optimize this later. I really don't like this recursive implementation
 static int32_t egcd(int32_t a, int32_t b, int32_t *x, int32_t *y) {
-    if (b == 0) {
-        *x = 1;
-        *y = 0;
-        return a;
+    int32_t x0 = 1, y0 = 0;
+    int32_t x1 = 0, y1 = 1;
+
+    while (b != 0) {
+        int32_t q = a / b;
+
+        int32_t r = a % b;
+        a = b;
+        b = r;
+
+        int32_t tmp;
+
+        tmp = x0 - q * x1;
+        x0 = x1;
+        x1 = tmp;
+
+        tmp = y0 - q * y1;
+        y0 = y1;
+        y1 = tmp;
     }
 
-    int32_t x1, y1;
-    int32_t g = egcd(b, a % b, &x1, &y1);
-
-    *x = y1;
-    *y = x1 - (a / b) * y1;
-
-    return g;
+    *x = x0;
+    *y = y0;
+    return a;
 }
 
 static int32_t mod(int32_t a, int32_t m) {
