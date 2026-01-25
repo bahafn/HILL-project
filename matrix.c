@@ -1,6 +1,7 @@
 #include "matrix.h"
 
 #include <stdio.h>
+#include <string.h>
 
 void mat4_print(const Mat4 *m) {
     for (int i = 0; i < 16; i++) {
@@ -19,6 +20,17 @@ void mat4_mul_vec(Vec4 *out, const Mat4 *m, const Vec4 *v) {
     out->w = m->m[3][0] * v->x + m->m[3][1] * v->y + m->m[3][2] * v->z + m->m[3][3] * v->w;
 }
 
+void mat4_mul(Mat4 *out, const Mat4 *m1, const Mat4 *m2) {
+    for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) {
+            out->m[i][j] = 0;
+            for (int k = 0; k < 4; k++) {
+                out->m[i][j] += m1->m[i][k] * m2->m[k][j];
+            }
+        }
+    }
+}
+
 // Hardcoded calculation of a 3x3 matrix determinant since it is faster that making a general function
 int64_t mat3_det(const int64_t m[3][3]) {
     return
@@ -35,6 +47,26 @@ void mat4_transpose(Mat4 *mat) {
             mat->m[j][i] = temp;
         }
     }
+}
+
+void mat4_shift_rows_up(Mat4 *mat) {
+    int64_t tmp[4];
+    memcpy(tmp, mat->m[0], sizeof(tmp));
+
+    memcpy(mat->m[0], mat->m[1], sizeof(tmp));
+    memcpy(mat->m[1], mat->m[2], sizeof(tmp));
+    memcpy(mat->m[2], mat->m[3], sizeof(tmp));
+    memcpy(mat->m[3], tmp, sizeof(tmp));
+}
+
+void mat4_shift_rows_down(Mat4 *mat) {
+    int64_t tmp[4];
+    memcpy(tmp, mat->m[3], sizeof(tmp));
+
+    memcpy(mat->m[3], mat->m[2], sizeof(tmp));
+    memcpy(mat->m[2], mat->m[1], sizeof(tmp));
+    memcpy(mat->m[1], mat->m[0], sizeof(tmp));
+    memcpy(mat->m[0], tmp, sizeof(tmp));
 }
 
 int64_t mat4_det(const Mat4 *m) {
