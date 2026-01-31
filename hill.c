@@ -17,13 +17,13 @@ static const uint8_t SBOX[256] = {
     0xF,0xA,0x9,0x4,0xD,0xE,0xB,0x2,0x8,0xC,0x3,0x7,0x6,0x0,0x1,0x5, // 4
     0x5,0x1,0xB,0x3,0x4,0x0,0x8,0x9,0x6,0x2,0xF,0xD,0x7,0xC,0xE,0xA, // 5
     0x0,0xE,0x7,0x6,0xF,0xC,0x1,0x3,0x4,0xA,0x5,0x9,0x2,0xD,0x8,0xB, // 6
-    0x2,0x8,0xD,0xC,0x7,0xA,0x5,0x6,0x1,0xE,0x0,0xB,0xF,0x3,0x9,0x4, // 7
+    0x2,0x8,0xD,0xC,0x7,0xA,0x5,0x6,0x1,0xE,0x0,0xB,0x4,0xF,0x3,0x9, // 7
     0x6,0x4,0x5,0x8,0xC,0xF,0x9,0x1,0x0,0xB,0xD,0xE,0xA,0x3,0x7,0x2, // 8
     0xD,0x0,0xC,0xB,0x2,0x3,0x7,0x4,0xA,0x1,0x9,0x8,0xF,0xE,0x5,0x6, // 9
-    0x9,0x2,0xA,0x7,0x8,0xD,0xE,0x3,0x5,0x4,0xB,0xF,0x1,0xC,0x0,0x6, // A
-    0xE,0x3,0x1,0xF,0xA,0xB,0x0,0x5,0x7,0x6,0xC,0x2,0x8,0x9,0x4,0xD, // B
-    0x8,0x7,0xE,0x4,0x5,0x2,0xC,0xF,0xD,0xB,0x0,0x1,0xA,0x9,0x3,0x6, // C
-    0xC,0x6,0x2,0x0,0x9,0xD,0xA,0xE,0x8,0x1,0x3,0x5,0x4,0xF,0x7,0xB, // D
+    0x9,0x2,0xA,0x7,0x8,0xD,0x6,0xE,0x3,0x5,0x4,0xF,0xB,0x1,0xC,0x0, // A
+    0xE,0x3,0x1,0xF,0xA,0xB,0x0,0x5,0x7,0x6,0xC,0x2,0x8,0x9,0xD,0x4, // B
+    0x8,0x7,0x4,0xE,0x5,0x6,0x2,0xC,0xF,0xD,0xB,0x0,0x1,0xA,0x9,0x3, // C
+    0xC,0x6,0x2,0x0,0xB,0x9,0xD,0xA,0xE,0x8,0x1,0x3,0x5,0x4,0xF,0x7, // D
     0xA,0x5,0x3,0xD,0x0,0x1,0xF,0x7,0x9,0x4,0x6,0xC,0xE,0xB,0x2,0x8, // E
     0xB,0x9,0xF,0x1,0xE,0x4,0x3,0x8,0x2,0x7,0xA,0x5,0xD,0x6,0x0,0xC  // F
 };
@@ -334,59 +334,55 @@ String enhanced_encrypt(const char *plain, size_t plain_length, const char *key_
 
     char *cipher = malloc(cipher_length);
 
-    Mat4 K = generate_key(key_string);
-    Mat4 K2 = key_complement(&K);
-    Mat4 C_prev = {0};
+    Mat4 key = generate_key(key_string);
+    Mat4 key_comp = key_complement(&key);
+    Mat4 prev_block = {0};
 
     Mat4 E3;
-    mat4_mul_mod(&E3, &K, &K2, BASE);
+    mat4_mul_mod(&E3, &key, &key_comp, BASE);
 
     for (size_t i = 0; i < cipher_length; i += ENHANCED_BLOCK_SIZE) {
-        Mat4 P = {0};
+        Mat4 plain_block;
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
             size_t idx = i + j;
-            P.v[j] = (idx < plain_length) ? (uint8_t)plain[idx] : ' ';
+            plain_block.v[j] = (idx < plain_length) ? (uint8_t)plain[idx] : ' ';
         }
 
-        mat4_shift_rows_up(&P);
+        mat4_shift_rows_up(&plain_block);
 
         Mat4 E1;
-        mat4_mul_mod(&E1, &K, &P, BASE);
+        mat4_mul_mod(&E1, &key, &plain_block, BASE);
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            E1.v[j] ^= C_prev.v[j];
+            E1.v[j] ^= prev_block.v[j];
         }
 
         mat4_shift_rows_up(&E1);
 
         Mat4 E2;
-        mat4_mul_mod(&E2, &K, &E1, BASE);
+        mat4_mul_mod(&E2, &key, &E1, BASE);
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            P.v[j] = E2.v[j] ^ E3.v[j];
+            plain_block.v[j] = E2.v[j] ^ E3.v[j];
         }
 
-        mat4_shift_rows_up(&P);
+        mat4_shift_rows_up(&plain_block);
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            P.v[j] = use_sbox(K2.v[j], P.v[j]);
+            plain_block.v[j] = use_sbox(key_comp.v[j], plain_block.v[j]);
         }
 
-        for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            P.v[j] ^= K2.v[j];
-        }
-
-        mat4_shift_rows_up(&P);
+        mat4_shift_rows_up(&plain_block);
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            P.v[j] ^= C_prev.v[j];
+            plain_block.v[j] ^= E3.v[j] ^ prev_block.v[j];
         }
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            cipher[i + j] = (uint8_t)P.v[j];
+            cipher[i + j] = (uint8_t)plain_block.v[j];
         }
 
-        C_prev = P;
+        prev_block = plain_block;
     }
 
     return (String){
@@ -400,64 +396,60 @@ String enhanced_decrypt(const char *cipher, size_t cipher_length, const char *ke
 
     char *plain = malloc(cipher_length);
 
-    Mat4 K = generate_key(key_string);
-    Mat4 K2 = key_complement(&K);
+    Mat4 key = generate_key(key_string);
+    Mat4 key_comp = key_complement(&key);
 
-    Mat4 K_inv;
-    assert(key_inv(&K_inv, &K));
+    Mat4 inv_key;
+    assert(key_inv(&inv_key, &key));
 
-    Mat4 C_prev = {0};
+    Mat4 prev_block = {0};
 
     Mat4 E3;
-    mat4_mul_mod(&E3, &K, &K2, BASE);
+    mat4_mul_mod(&E3, &key, &key_comp, BASE);
 
     for (size_t i = 0; i < cipher_length; i += ENHANCED_BLOCK_SIZE) {
-        Mat4 C;
+        Mat4 cipher_block;
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            C.v[j] = (uint8_t)cipher[i + j];
+            cipher_block.v[j] = (uint8_t)cipher[i + j];
         }
 
-        Mat4 C_curr = C;
+        Mat4 current_cipher = cipher_block;
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            C.v[j] ^= C_prev.v[j];
+            cipher_block.v[j] ^= E3.v[j] ^ prev_block.v[j];
         }
 
-        mat4_shift_rows_down(&C);
+        mat4_shift_rows_down(&cipher_block);
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            C.v[j] ^= K2.v[j];
+            cipher_block.v[j] = use_inv_sbox(key_comp.v[j], cipher_block.v[j]);
         }
 
-        for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            C.v[j] = use_inv_sbox(K2.v[j], C.v[j]);
-        }
-
-        mat4_shift_rows_down(&C);
+        mat4_shift_rows_down(&cipher_block);
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            C.v[j] ^= E3.v[j];
+            cipher_block.v[j] ^= E3.v[j];
         }
 
         Mat4 E1;
-        mat4_mul_mod(&E1, &K_inv, &C, BASE);
+        mat4_mul_mod(&E1, &inv_key, &cipher_block, BASE);
 
         mat4_shift_rows_down(&E1);
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            E1.v[j] ^= C_prev.v[j];
+            E1.v[j] ^= prev_block.v[j];
         }
 
-        Mat4 P;
-        mat4_mul_mod(&P, &K_inv, &E1, BASE);
+        Mat4 plain_text;
+        mat4_mul_mod(&plain_text, &inv_key, &E1, BASE);
 
-        mat4_shift_rows_down(&P);
+        mat4_shift_rows_down(&plain_text);
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            plain[i + j] = (uint8_t)P.v[j];
+            plain[i + j] = (uint8_t)plain_text.v[j];
         }
 
-        C_prev = C_curr;
+        prev_block = current_cipher;
     }
 
     return (String){

@@ -9,6 +9,7 @@
 #define BASE                    256
 #define CLASSICAL_BLOCK_SIZE    4
 #define ENHANCED_BLOCK_SIZE     16
+#define ENHANCED_ROUNDS         8
 
 // This is used to return to the user in functions that return a string so the user knows 
 // its length.
