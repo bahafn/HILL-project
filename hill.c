@@ -375,7 +375,7 @@ String enhanced_encrypt(const char *plain, size_t plain_length, const char *key_
         mat4_shift_rows_up(&plain_block);
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            plain_block.v[j] ^= E3.v[j] ^ prev_block.v[j];
+            plain_block.v[j] ^= prev_block.v[j];
         }
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
@@ -416,7 +416,7 @@ String enhanced_decrypt(const char *cipher, size_t cipher_length, const char *ke
         Mat4 current_cipher = cipher_block;
 
         for (int j = 0; j < ENHANCED_BLOCK_SIZE; j++) {
-            cipher_block.v[j] ^= E3.v[j] ^ prev_block.v[j];
+            cipher_block.v[j] ^= prev_block.v[j];
         }
 
         mat4_shift_rows_down(&cipher_block);
